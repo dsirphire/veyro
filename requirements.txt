@@ -1,0 +1,2 @@
+cryptography>=42,<49
+pywebview>=5,<7
