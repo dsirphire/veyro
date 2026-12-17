@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+
+<title>Veyro | Secure Workspace</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f6fa;
+    color: #17263b;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.card {
+    background: #ffffff;
+    width: 420px;
+    max-width: 92%;
+    padding: 38px;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 12px 40px #0000000d;
+    text-align: center;
+}
+
+.logo {
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -1px;
+}
+
+.subtitle {
+    color: #64748b;
+    font-size: 14px;
+    margin: 10px 0 30px;
+}
+
+button {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 8px;
+    background: #2454b5;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #193e90;
+}
+
+.footer {
+    margin-top: 25px;
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+#message {
+    color: #64748b;
+    font-size: 13px;
+    margin-top: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+    <div class="logo">Veyro</div>
+    <div class="subtitle">Secure Workspace</div>
+
+    <button onclick="openWorkspace()">
+        Open Workspace
+    </button>
+
+    <div id="message"></div>
+
+    <div class="footer">
+        Authorized access only
+    </div>
+</div>
+
+<script>
+
+const APP_URL = "https://script.google.com/a/macros/sirphire.com/s/AKfycby4ZWudmN2uJTNSzgxEod7MqhR_b3jo4C4xWBmlUneEl7P7Ei9H6Ph2mYkYGGFzBhH1/exec";
+
+function openWorkspace() {
+    if (!APP_URL.startsWith("https://script.google.com/")) {
+        document.getElementById("message").textContent =
+            "Workspace URL is not configured.";
+        return;
+    }
+
+    window.location.href = APP_URL;
+}
+
+</script>
+
+</body>
+</html>
