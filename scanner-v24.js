@@ -4,7 +4,8 @@ function beep(good){if(!soundEnabled)return;try{const a=new AudioContext();const
 function scanMatch(q){
   q=up(q);if(!q)return 'empty';
   if(scanIndexData!==data){scanIndexData=data;scanKeys=[...new Set([...byOrder.keys(),...byAwb.keys()])].sort();}
-  const exact=byOrder.has(q)||byAwb.has(q);
+  const exact=byOrder.has(q)||byAwb.has(q)||isProcessed(q);
+  if(isProcessed(q)&&Object.keys(ops.processed||{}).some(k=>k!==q&&k.startsWith(q)))return 'prefix';
   let lo=0,hi=scanKeys.length;while(lo<hi){const mid=(lo+hi)>>>1;if(scanKeys[mid]<=q)lo=mid+1;else hi=mid;}
   if(exact&&scanKeys[lo]?.startsWith(q))return 'prefix';
   return exact?'exact':'unknown';
@@ -22,7 +23,7 @@ function submitScan(){
     const text=lookup(q),lines=text.split('\n'),action=lines[0],id=up(lines.find(x=>x.startsWith('Order: '))?.slice(7)||''),awb=lines.find(x=>x.startsWith('AWB: '))?.slice(5)||'',n=clone();let display=text;
     const pendingAction=action.startsWith('GENERATE LABEL')?'GENERATE LABEL':action.startsWith('CHANGE LABEL')?'CHANGE LABEL':'';
     if(id&&safeId(id)&&pendingAction){if(own(n.resolved,id)&&n.resolved[id].state==='LABEL UPDATED — unverified'&&n.resolved[id].previous?.awb===awb){display='LABEL ALREADY UPDATED — verify new AWB before dispatch\n'+text;}else{delete n.resolved[id];n.pending[id]={id,awb,action:pendingAction,time:now()};}}
-    if(id&&action.startsWith('RTO DELIVERED')){const k=JSON.stringify([id,up(awb)]);if(!own(n.refunds,k))n.refunds[k]={id,awb,date:lines.find(x=>x.startsWith('RTO delivered: '))?.slice(15)||'Unknown',time:now(),state:'REVIEW REFUND'};if(n.refunds[k].state==='REFUND RECORDED')display='REFUND ALREADY RECORDED — verify before any payment\n'+text;}n.history.push({time:now(),query:q,id,action:display.split('\n')[0]});await commit(reconcile(n));renderResult(display,q);beep(action.startsWith('VALIDITY'));hint('Scan saved locally · ready for next order');
+    if(id&&action.startsWith('RTO DELIVERED')){const k=JSON.stringify([id,up(awb)]);if(!own(n.refunds,k))n.refunds[k]={id,awb,date:lines.find(x=>x.startsWith('RTO delivered: '))?.slice(15)||'Unknown',time:now(),state:'REVIEW REFUND'};if(n.refunds[k].state==='REFUND RECORDED')display='REFUND ALREADY RECORDED — verify before any payment\n'+text;}const imported=processedScanId(q);if(imported){display+='\nAlready processed: '+imported+' — previously saved work record';}n.history.push({time:now(),query:q,id:id||imported||'',action:(imported?'ALREADY PROCESSED · ':'')+display.split('\n')[0]});await commit(reconcile(n));renderResult(display,q);if(imported){const warning=node('div','ALREADY PROCESSED — '+imported,'processed-alert');$('result').prepend(warning);}beep(!imported&&action.startsWith('VALIDITY'));hint('Scan saved locally · ready for next order');
   }catch(e){if(!$('query').value)$('query').value=q;hint('Scan not confirmed saved · press Enter to retry');throw e;}finally{if(!$('scanner').hidden&&data)$('query').focus({preventScroll:true});}});
 }
 function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}

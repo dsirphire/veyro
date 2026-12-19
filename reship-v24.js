@@ -1,103 +1,11 @@
-function markLabels(manual) {
-    run(async () => {
-        const ids = [...new Set(
-            $('bulk').value
-                .split(/[\r\n,;]+/)
-                .flatMap(part => {
-                    const id = up(part);
-                    return byOrder.has(id) ||
-                        own(ops.pending, id) ||
-                        own(ops.resolved, id)
-                        ? [id]
-                        : id.split(/\s+/);
-                })
-                .filter(Boolean)
-        )];
-
-        const n = clone();
-
-        let updated = 0;
-        let already = 0;
-        let unknown = [];
-
-        for (const id of ids) {
-
-            if (!safeId(id) ||
-                (!byOrder.has(id) && !own(n.pending, id))) {
-                unknown.push(id);
-                continue;
-            }
-
-            if (own(n.resolved, id)) {
-                already++;
-                continue;
-            }
-
-            const rows = families.get(family(id)) || [];
-
-            if (!manual && rows.some(progress)) {
-                unknown.push(id + ' (already progressed)');
-                continue;
-            }
-
-            let previous = n.pending[id];
-
-            if (!previous) {
-
-                if (!manual) {
-                    unknown.push(id + ' (not pending)');
-                    continue;
-                }
-
-                const exactRows = byOrder.get(id) || [];
-
-                const awbs = [...new Set(
-                    exactRows.map(r =>
-                        norm(r['AWB Code']) || 'Not assigned'
-                    )
-                )];
-
-                const awb = awbs.length === 1
-                    ? awbs[0]
-                    : '';
-
-                previous = {
-                    id,
-                    awb,
-                    time: now()
-                };
-            }
-
-            n.resolved[id] = {
-                id,
-                state: 'LABEL UPDATED — unverified',
-                time: now(),
-                previous
-            };
-
-            delete n.pending[id];
-
-            updated++;
-        }
-
-        await commit(n);
-
-        $('bulkStatus').textContent =
-            `Updated: ${updated} · Already updated: ${already} · Skipped: ${unknown.length}` +
-            (unknown.length
-                ? ' — ' + unknown.join(', ')
-                : '');
-
-        $('bulk').value = '';
-    });
-}
-
-$('mark').onclick = () => markLabels(false);
-
-$('markManual').onclick = () => {
-    if (confirm(
-        'Confirm these exact orders have already had their labels regenerated. This records work only, even for progressed or review shipments. It does not authorize dispatch. Continue?'
-    )) {
-        markLabels(true);
-    }
-};
+'use strict';
+function processedRecords(state=ops){const records=Object.create(null);for(const r of Object.values(state.resolved||{})){if(r.state==='LABEL UPDATED — unverified')records[up(r.id)]={id:up(r.id),time:r.time,source:'Previous label update'};}return Object.assign(records,state.processed||{});}
+function isProcessed(id){return own(ops.processed||{},id)|| (own(ops.resolved,id)&&ops.resolved[id].state==='LABEL UPDATED — unverified');}
+function processedScanId(q){q=up(q);if(isProcessed(q))return q;const matches=[...new Set((byAwb.get(q)||[]).map(r=>up(r['Order ID'])))];return matches.length===1&&isProcessed(matches[0])?matches[0]:'';}
+function inputIds(){return $('bulk').value.split(/[\s,;]+/).map(up).filter(Boolean);}
+let processedPage=0;
+function renderProcessed(){const records=Object.values(processedRecords());$('processedTotal').textContent=records.length.toLocaleString('en-IN');$('processedInput').textContent=new Set(inputIds()).size.toLocaleString('en-IN');const filter=up($('processedFilter').value);const rows=records.filter(r=>r.id.includes(filter)).sort((a,b)=>String(b.time).localeCompare(String(a.time))||a.id.localeCompare(b.id));const size=50;processedPage=Math.max(0,Math.min(processedPage,Math.ceil(rows.length/size)-1));const start=processedPage*size;$('processedRows').replaceChildren();for(const r of rows.slice(start,start+size)){const tr=trFor($('processedRows'));[r.id,r.source,r.time?stamp(r.time):'—'].forEach(v=>cell(tr,v));const b=document.createElement('button');b.className='secondary';b.textContent='Remove record';b.onclick=()=>run(async()=>{if(!confirm('Remove the processed marker for '+r.id+'?'))return;const n=clone();delete n.processed[r.id];if(n.resolved[r.id]?.state==='LABEL UPDATED — unverified'){const previous=n.resolved[r.id].previous;delete n.resolved[r.id];if(previous?.action)n.pending[r.id]=previous;}await commit(n);});cell(tr,'').append(b);}$('processedShown').textContent=rows.length?`Showing ${start+1}–${Math.min(start+size,rows.length)} of ${rows.length} records`:'No matching records';$('processedPrev').disabled=processedPage===0;$('processedNext').disabled=start+size>=rows.length;}
+$('bulk').addEventListener('input',()=>{$('processedInput').textContent=new Set(inputIds()).size.toLocaleString('en-IN');});
+$('processedFilter').oninput=()=>{processedPage=0;renderProcessed();};$('processedPrev').onclick=()=>{processedPage--;renderProcessed();};$('processedNext').onclick=()=>{processedPage++;renderProcessed();};
+$('markManual').onclick=()=>run(async()=>{const raw=inputIds(),ids=[...new Set(raw)];if(!ids.length){$('bulkStatus').textContent='Enter order IDs first.';return;}const n=clone(),previous=processedRecords(n);let added=0,already=0;const invalid=[];for(const id of ids){if(!safeId(id)){invalid.push(id);continue;}if(own(previous,id))already++;else added++;if(!own(n.processed,id))n.processed[id]=previous[id]||{id,time:now(),source:'Manual bulk import'};}await commit(n);$('bulk').value='';renderProcessed();$('bulkStatus').textContent=`Newly saved: ${added} · Already saved: ${already} · Duplicate input: ${raw.length-ids.length} · Invalid IDs: ${invalid.length}\nTotal unique processed orders: ${Object.keys(processedRecords()).length}`+(invalid.length?'\nInvalid: '+invalid.join(', '):'');});
+$('mark').onclick=()=>run(async()=>{const ids=[...new Set($('bulk').value.split(/[\r\n,;]+/).flatMap(part=>{const id=up(part);return byOrder.has(id)||own(ops.pending,id)||own(ops.resolved,id)?[id]:id.split(/\s+/)}).filter(Boolean))],n=clone();let updated=0,already=0,unknown=[];for(const id of ids){if(!safeId(id)||(!byOrder.has(id)&&!own(n.pending,id))){unknown.push(id);continue}if(own(n.resolved,id)){already++;continue}const rows=families.get(family(id))||[];if(rows.some(progress)){unknown.push(id+' (already progressed)');continue}if(!own(n.pending,id)){unknown.push(id+' (not pending)');continue}n.resolved[id]={id,state:'LABEL UPDATED — unverified',time:now(),previous:n.pending[id]};delete n.pending[id];updated++}await commit(n);$('bulkStatus').textContent=`Updated: ${updated} · Already updated: ${already} · Skipped: ${unknown.length}`+(unknown.length?' — '+unknown.join(', '):'');$('bulk').value=''});
